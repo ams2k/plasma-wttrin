@@ -24,19 +24,30 @@ namespace
 QString jsonText(const QJsonObject &object, const QString &key)
 {
     const QJsonValue value = object.value(key);
+    QString desc;
+    
     if (value.isArray()) {
         const QJsonArray array = value.toArray();
-        return array.isEmpty() ? QString() : array.first().toObject().value("value").toString();
+        desc = array.isEmpty() ? QString() : array.first().toObject().value("value").toString();
+    } else {
+        desc = value.toString();
     }
-    return value.toString();
+        
+    if (desc.toLower().trimmed() == "smoky haze" || desc.toLower().trimmed() == "smoky mist") {
+       return "Nublado";   
+    } 
+        
+    return desc;
+    
 }
 
 QString weatherDescription(const QJsonObject &object)
 {
     // Prioriza a tradução em português fornecida pelo wttr.in.
     const QString translated = jsonText(object, QStringLiteral("lang_pt"));
-    if (!translated.isEmpty())
-        return translated;
+    
+    if (!translated.isEmpty())         
+        return translated;    
 
     // Mantém a descrição original como fallback.
     return jsonText(object, QStringLiteral("weatherDesc"));
