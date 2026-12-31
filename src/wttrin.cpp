@@ -14,6 +14,8 @@
 #include <QNetworkRequest>
 #include <QPointF>
 #include <QUrlQuery>
+#include <QSettings>
+#include <QDir>
 
 #include <algorithm>
 
@@ -21,6 +23,16 @@ K_PLUGIN_CLASS_WITH_JSON(WttrInIon, "plasma-wttrin.json")
 
 namespace
 {
+    
+QString worldWeatherApiKey()
+{
+    const QString configFile = QDir::homePath() + QStringLiteral("/.config/plasma-wttrinrc");
+
+    QSettings settings(configFile, QSettings::IniFormat);
+
+    return settings.value(QStringLiteral("WorldWeatherOnline/apiKey")).toString().trimmed();
+}
+
 QString jsonText(const QJsonObject &object, const QString &key)
 {
     const QJsonValue value = object.value(key);
@@ -181,14 +193,29 @@ WttrInIon::WttrInIon(QObject *parent)
 
 QUrl WttrInIon::makeUrl(const QString &place, const QString &query)
 {
-    // wttr.in responde JSON em j1; lang=pt solicita descrições em português.
-    QUrl url(QStringLiteral("https://wttr.in/") + QString::fromUtf8(QUrl::toPercentEncoding(place)));
+    Q_UNUSED(query);
+
+    const QString apiKey = worldWeatherApiKey();
+
+    if (apiKey.isEmpty())
+        return QUrl();
+
+    QUrl url(QStringLiteral(
+        "https://api.worldweatheronline.com/premium/v1/weather.ashx"
+    ));
+
     QUrlQuery urlQuery;
-    urlQuery.addQueryItem(QStringLiteral("format"), QStringLiteral("j1"));
+
+    urlQuery.addQueryItem(QStringLiteral("key"), apiKey);
+    urlQuery.addQueryItem(QStringLiteral("q"), place);
     urlQuery.addQueryItem(QStringLiteral("lang"), QStringLiteral("pt"));
-    if (!query.isEmpty())
-        urlQuery.addQueryItem(QStringLiteral("q"), query);
+    urlQuery.addQueryItem(QStringLiteral("format"), QStringLiteral("json"));
+    urlQuery.addQueryItem(QStringLiteral("num_of_days"), QStringLiteral("3"));
+    urlQuery.addQueryItem(QStringLiteral("includelocation"), QStringLiteral("yes"));
+    urlQuery.addQueryItem(QStringLiteral("tp"), QStringLiteral("3"));
+
     url.setQuery(urlQuery);
+
     return url;
 }
 
@@ -230,13 +257,16 @@ void WttrInIon::findPlaces(
             return;
         }
 
-        const QJsonObject root = document.object();
-        const QJsonArray areas = root.value("nearest_area").toArray();
-        if (areas.isEmpty()) {
+        const QJsonObject response = document.object();
+        const QJsonObject root = response.value("data").toObject();
+
+        if (root.isEmpty()) {
             locations->setError();
             finishLocations(promise, locations);
             return;
         }
+
+        const QJsonArray areas = root.value("nearest_area").toArray();
 
         for (const QJsonValue &value : areas) {
             const QJsonObject area = value.toObject();
@@ -295,20 +325,24 @@ void WttrInIon::fetchForecast(
             return;
         }
 
-        const QJsonObject root = document.object();
-        const QJsonObject current = firstObject(root.value("current_condition").toArray());
-        const QJsonArray days = root.value("weather").toArray();
-        const QJsonObject area = firstObject(root.value("nearest_area").toArray());
+        const QJsonObject response = document.object();
+        const QJsonObject root = response.value("data").toObject();
 
-        if (current.isEmpty() || days.isEmpty()) {
+        if (root.isEmpty()) {
             forecast->setError();
             finishForecast(promise, forecast);
             return;
         }
 
+        const QJsonObject current = firstObject(root.value("current_condition").toArray());
+
+        const QJsonArray days = root.value("weather").toArray();
+
+        const QJsonObject area = firstObject(root.value("nearest_area").toArray());
+
         MetaData metadata;
-        metadata.setCredit(QStringLiteral("Dados meteorológicos: wttr.in"));
-        metadata.setCreditURL(QStringLiteral("https://wttr.in/"));
+        metadata.setCredit(QStringLiteral("Dados meteorológicos: World Weather Online"));
+        metadata.setCreditURL(QStringLiteral("https://www.worldweatheronline.com/"));
         metadata.setTemperatureUnit(KUnitConversion::Celsius);
         metadata.setWindSpeedUnit(KUnitConversion::KilometerPerHour);
         metadata.setVisibilityUnit(KUnitConversion::Kilometer);
@@ -329,8 +363,10 @@ void WttrInIon::fetchForecast(
         bool lonOk = false;
         const qreal lat = jsonText(area, "latitude").toDouble(&latOk);
         const qreal lon = jsonText(area, "longitude").toDouble(&lonOk);
+        
         if (latOk && lonOk)
             station.setCoordinates(lat, lon);
+                
         forecast->setStation(station);
 
         LastObservation observation;

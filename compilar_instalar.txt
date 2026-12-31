@@ -1,0 +1,51 @@
+
+Crie uma conta no fornecedor do clima para obter uma KEY agratuíta.
+
+Permite 500 consultas diárias gratuítas.
+
+https://www.worldweatheronline.com/weather-api/signup/
+ 
+
+1) Configuração da chave
+
+nano ~/.config/plasma-wttrinrc
+
+Conteúdo do arquivo:
+
+[WorldWeatherOnline]
+apiKey=SUA_NOVA_CHAVE
+
+1.1) Proteja o arquivo
+
+chmod 600 ~/.config/plasma-wttrinrc
+
+
+*** Certifique-se de estar na pasta raiz, plasma-wttrin/
+
+2) Se a pasta build já existir, remova-a
+
+rm -rf build
+
+3) Compilar
+
+cmake -S . -B build \
+-DCMAKE_BUILD_TYPE=Release \
+-DBUILD_SHARED_LIBS=ON \
+-DQT_DEFAULT_MAJOR_VERSION=6 \
+-DKDE_INSTALL_PLUGINDIR=/usr/lib/qt6/plugins \
+-DECM_DIR=/usr/share/ECM/cmake
+
+cmake --build build -j$(nproc)
+
+4) Testar se compilou corretamente
+
+ldd -r build/lib/plasma/weather_ions/plasma-wttrin.so
+
+5) Instalar
+
+sudo cmake --install build
+
+6) Confirir a biblioteca instalada
+
+ldd -r /usr/lib/qt6/plugins/plasma/weather_ions/plasma-wttrin.so
+

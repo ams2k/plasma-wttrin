@@ -1,12 +1,27 @@
 # <u>plasma-wttrin</u>
 
-Provider de clima para o applet nativo de previsão do tempo do KDE Plasma 6.7.x.
+Provider de clima para o applet nativo de previsão do tempo do KDE Plasma 6.x.
 
-Utiliza respostas do serviço do site <b>wttr.in<b>
+### Crie uma conta no fornecedor do clima para obter uma KEY agratuíta.
 
-Experimente no terminal:<br>
-curl wttr.in/barretos?lang=pt<br>
-curl wttr.in/barretos?format=3
+Permite 500 consultas diárias gratuítas.
+
+https://www.worldweatheronline.com/weather-api/signup/
+ 
+```
+- Configuração da chave
+
+nano ~/.config/plasma-wttrinrc
+
+Conteúdo do arquivo:
+
+[WorldWeatherOnline]
+apiKey=SUA_NOVA_CHAVE
+
+- Proteja o arquivo
+
+chmod 600 ~/.config/plasma-wttrinrc
+```
 
 ## Dependências
 
